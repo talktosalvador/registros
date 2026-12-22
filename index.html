@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mis registros</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px system-ui,sans-serif;max-width:900px;margin:0 auto;padding:12px;color:#222;background:#fff}
+button,input,select{font:inherit;padding:7px 10px;border:1px solid #999;border-radius:6px;background:#fff;color:#222;max-width:100%}
+button{cursor:pointer;background:#eee}
+button.p{background:#1d5fbf;color:#fff;border-color:#1d5fbf}
+button:disabled{opacity:.4}
+h2{font-size:19px;margin:20px 0 8px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button.on{background:#222;color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:12px}
+.card{border:1px solid #bbb;border-left:7px solid;border-radius:6px;padding:10px}
+.big{font-size:21px;font-weight:bold;margin:4px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.warn{color:#a80000;font-weight:bold}
+.s{font-size:14px;color:#555}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal b{text-align:center;font-size:13px}
+.d{min-height:68px;text-align:left;padding:3px;background:#fff;border:1px solid #ccc;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.d.hoy{background:#fff6cf}
+.d.sel{outline:3px solid #1d5fbf}
+.chip{font-size:11px;color:#fff;border-radius:3px;padding:1px 3px;white-space:nowrap;overflow:hidden;width:100%}
+.plan{background:#fff!important;color:#555;border:1px dashed #888}
+.box{border:1px solid #bbb;border-radius:6px;padding:10px;margin-top:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
+dialog{border:1px solid #777;border-radius:8px;width:min(430px,94vw)}
+dialog label{display:block;margin:9px 0}
+dialog input:not([type=checkbox]):not([type=color]),dialog select{width:100%}
+#dias label{display:inline-block;margin:4px 8px 4px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav>
+  <button data-a="tab" data-v="reg">Registros</button>
+  <button data-a="tab" data-v="ejer">Ejercicios</button>
+  <button data-a="tab" data-v="hist">Historial y respaldo</button>
+</nav>
+<p id="aviso" class="warn" hidden>Este navegador no está guardando los datos. Descarga un respaldo antes de cerrar.</p>
+
+<section id="reg">
+  <div id="cards" class="cards"></div>
+  <div class="row"><button data-a="nuevo">+ Nuevo registro</button></div>
+  <h2 id="mes"></h2>
+  <div class="row">
+    <button data-a="mes" data-v="-1">← Anterior</button>
+    <button data-a="irhoy">Hoy</button>
+    <button data-a="mes" data-v="1">Siguiente →</button>
+  </div>
+  <div id="cal" class="cal"></div>
+  <div id="dia" class="box"></div>
+</section>
+
+<section id="ejer" hidden>
+  <h2>Anotar ejercicio</h2>
+  <form id="fe">
+    <div class="row">
+      <label>Fecha <input type="date" id="eF" required></label>
+      <label>Máquina o ejercicio <input id="eN" list="lista" required autocomplete="off"></label>
+      <datalist id="lista"></datalist>
+    </div>
+    <div class="row">
+      <label>Peso <input type="number" id="eK" min="0" step="any" required style="width:90px"></label>
+      <select id="eU" aria-label="Unidad"><option>kg</option><option>lb</option></select>
+      <label>Series <input type="number" id="eS" min="1" step="1" value="1" required style="width:75px"></label>
+      <label>Repeticiones <input type="number" id="eR" min="1" step="1" required style="width:80px"></label>
+      <button class="p">Guardar</button>
+    </div>
+    <p class="s">Si cambias de peso o repeticiones entre series, guarda cada una por separado.</p>
+    <p id="ultima"></p>
+  </form>
+  <h2>Progreso</h2>
+  <select id="eV" aria-label="Ejercicio"></select>
+  <div id="prog"></div>
+</section>
+
+<section id="hist" hidden>
+  <h2>Historial</h2>
+  <select id="hV" aria-label="Filtrar"></select>
+  <div id="tabla" class="scroll"></div>
+  <h2>Respaldo</h2>
+  <p>El respaldo sirve para no perder datos y para pasarlos a otro dispositivo. Al cargarlo, reemplaza todo lo que haya en ese dispositivo.</p>
+  <div class="row">
+    <button class="p" data-a="exportar">Descargar respaldo</button>
+    <label>Cargar respaldo: <input type="file" id="imp" accept=".json,application/json"></label>
+  </div>
+</section>
+
+<dialog id="dlg"><form id="fd">
+  <h2 id="dT"></h2>
+  <div id="gen">
+    <label>Nombre <input id="dN" maxlength="40"></label>
+    <label>Tipo <select id="dY">
+      <option value="count">Contador (visitas, servicios, hábitos)</option>
+      <option value="pay">Pago (fecha y monto)</option>
+    </select></label>
+    <label>Color <input type="color" id="dC"></label>
+  </div>
+  <div id="con">
+    <label>Total disponible (vacío = sin límite) <input type="number" id="dTot" min="1" step="1"></label>
+    <label>Empieza <input type="date" id="dS"></label>
+    <label>Vence (opcional) <input type="date" id="dE"></label>
+    <label>Ya usados que no vas a marcar en el calendario <input type="number" id="dU" min="0" step="1"></label>
+    <div id="dias">Días planeados (opcional):<br></div>
+  </div>
+  <div class="row"><button class="p">Guardar</button><button type="button" data-a="cerrar">Cancelar</button></div>
+</form></dialog>
+
+<script>
+const KEY='mis-registros-v1', $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const toD=s=>{const [a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const hoy=()=>iso(new Date());
+const mas=(s,n)=>{const d=toD(s);d.setDate(d.getDate()+n);return iso(d)};
+const dif=(a,b)=>Math.round((toD(b)-toD(a))/864e5);
+const fmt=s=>toD(s).toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const num=v=>v===''?null:Number(v);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const DIAS=[[1,'Lun'],[2,'Mar'],[3,'Mié'],[4,'Jue'],[5,'Vie'],[6,'Sáb'],[0,'Dom']];
+
+function inicial(){
+  const p=t=>[{start:hoy(),total:t,end:null,used:0}];
+  return {unit:'kg',marks:[],sets:[],items:[
+    {id:'gym',name:'Gym',type:'count',color:'#1d6fbf',days:[1,3,5],packs:p(15)},
+    {id:'prot',name:'Proteína',type:'count',color:'#24803d',days:[0,1,2,3,4,5,6],packs:p(null)},
+    {id:'alq',name:'Alquiler',type:'pay',color:'#a3480c',days:[],packs:[]}
+  ]};
+}
+const valido=x=>x&&Array.isArray(x.items)&&Array.isArray(x.marks)&&Array.isArray(x.sets);
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!valido(S))S=inicial();
+let sel=hoy(), mes=new Date(), tab='reg', modo=null;
+mes.setDate(1);
+
+function guardar(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));$('aviso').hidden=true}
+  catch(e){$('aviso').hidden=false}
+  pintar();
+}
+const item=id=>S.items.find(i=>i.id===id);
+const marca=(id,f)=>S.marks.find(m=>m.item===id&&m.date===f);
+
+// Cada marca pertenece al último paquete iniciado en esa fecha
+function paquete(i,f){let p=i.packs[0];for(const k of i.packs)if(k.start<=f)p=k;return p}
+function usados(i,p){
+  return (p.used||0)+S.marks.filter(m=>m.item===i.id&&paquete(i,m.date)===p).reduce((a,m)=>a+m.qty,0);
+}
+function cambiar(id,f,n){
+  if(f>hoy())return;
+  const m=marca(id,f), q=(m?m.qty:0)+n;
+  if(q<=0)S.marks=S.marks.filter(x=>x!==m);
+  else if(m)m.qty=q;
+  else S.marks.push({id:uid(),item:id,date:f,qty:q});
+  guardar();
+}
+
+function tarjeta(i){
+  const h=hoy(); let t='';
+  if(i.type==='pay'){
+    const ps=S.marks.filter(m=>m.item===i.id).sort((a,b)=>b.date.localeCompare(a.date));
+    const tm=ps.filter(m=>m.date.slice(0,7)===h.slice(0,7)).reduce((a,m)=>a+m.amount,0);
+    t=ps.length?`<div class="big">Último: ${esc(ps[0].amount)}</div>${fmt(ps[0].date)}${ps[0].note?' · '+esc(ps[0].note):''}<div class="s">Pagado este mes: ${tm}</div>`
+      :'<div class="big">Sin pagos aún</div>';
+    t+=`<div class="row"><button class="p" data-a="pagarhoy">Registrar pago</button>`;
+  }else{
+    const p=paquete(i,h), u=usados(i,p), hecho=marca(i.id,h);
+    if(p.total==null)t=`<div class="big">${u} usados</div><div class="s">Sin total: ponlo en Editar para ver cuántos quedan.</div>`;
+    else{
+      const q=p.total-u;
+      t=`<div class="big">${u} usados · quedan ${Math.max(0,q)}</div><div class="s">Total: ${p.total}</div>`;
+      if(q<=0)t+=`<div class="warn">${q<0?'Te pasaste por '+(-q):'Se terminó'}. Toca Renovar.</div>`;
+      else if(i.days.length){
+        let f=hecho?mas(h,1):h, n=q, enPlazo=0, fin=f;
+        for(let k=0;k<4000&&n>0;k++,f=mas(f,1))
+          if(i.days.includes(toD(f).getDay())){n--;fin=f;if(!p.end||f<=p.end)enPlazo++}
+        if(n===0)t+=`<div class="s">Con tu plan, terminas el ${fmt(fin)}</div>`;
+        if(p.end&&p.end>=h&&enPlazo<q)t+=`<div class="warn">Con tu plan perderías ${q-enPlazo} antes del vencimiento</div>`;
+      }
+    }
+    if(p.end)t+=p.end<h?`<div class="warn">Venció el ${fmt(p.end)}</div>`:`<div class="s">Vence en ${dif(h,p.end)} días (${fmt(p.end)})</div>`;
+    const sig=i.packs.find(k=>k.start>h&&k!==p);
+    if(sig)t+=`<div class="s">El siguiente empieza el ${fmt(sig.start)}</div>`;
+    t+=`<div class="row"><button class="p" data-a="hoy" data-id="${esc(i.id)}">${hecho?'✓ Hoy (deshacer)':'Marcar hoy'}</button><button data-a="renovar" data-id="${esc(i.id)}">Renovar</button>`;
+  }
+  return `<div class="card" style="border-left-color:${esc(i.color)}"><strong>${esc(i.name)}</strong>${t}
+    <button data-a="editar" data-id="${esc(i.id)}">Editar</button><button data-a="borrar" data-id="${esc(i.id)}">Borrar</button></div></div>`;
+}
+
+function calendario(){
+  $('mes').textContent=mes.toLocaleDateString('es',{month:'long',year:'numeric'});
+  const y=mes.getFullYear(), m=mes.getMonth(), h=hoy();
+  let t=DIAS.map(d=>`<b>${d[1]}</b>`).join('')+'<span></span>'.repeat((mes.getDay()+6)%7);
+  for(let n=1;n<=new Date(y,m+1,0).getDate();n++){
+    const d=new Date(y,m,n), f=iso(d); let c='';
+    for(const i of S.items){
+      const ms=S.marks.filter(x=>x.item===i.id&&x.date===f);
+      if(ms.length){
+        const q=i.type==='count'&&ms[0].qty>1?' ×'+ms[0].qty:'';
+        c+=`<span class="chip" style="background:${esc(i.color)}">${esc(i.name)}${q}</span>`;
+      }else if(i.type==='count'&&f>=h&&i.days.length<7&&i.days.includes(d.getDay()))
+        c+=`<span class="chip plan">${esc(i.name)}</span>`;
+    }
+    if(S.sets.some(x=>x.date===f))c+='<span class="chip" style="background:#6a3fa0">Ejercicios</span>';
+    t+=`<button class="d${f===h?' hoy':''}${f===sel?' sel':''}" data-a="dia" data-v="${f}">${n}${c}</button>`;
+  }
+  $('cal').innerHTML=t;
+}
+
+function panelDia(){
+  const fut=sel>hoy(), x=fut?'disabled':'';
+  let t=`<strong>${fmt(sel)}</strong>${fut?' <span class="s">(día futuro, aún no se puede marcar)</span>':''}`;
+  for(const i of S.items){
+    if(i.type==='count'){
+      const m=marca(i.id,sel), q=m?m.qty:0;
+      t+=`<div class="row"><span style="min-width:110px">${esc(i.name)}</span>
+        <button data-a="menos" data-id="${esc(i.id)}" ${q?'':'disabled'} aria-label="Quitar uno">−</button><b>${q}</b>
+        <button data-a="mas" data-id="${esc(i.id)}" ${x} aria-label="Sumar uno">+</button></div>`;
+    }else{
+      t+=`<div class="row"><span style="min-width:110px">${esc(i.name)}</span>
+        <input type="number" min="0" step="any" placeholder="Monto" style="width:110px" ${x}>
+        <input placeholder="Concepto (ej. garantía)" style="width:200px" ${x}>
+        <button data-a="pagar" data-id="${esc(i.id)}" ${x}>Guardar pago</button></div>`;
+      for(const m of S.marks.filter(k=>k.item===i.id&&k.date===sel))
+        t+=`<div class="row">• ${esc(m.amount)} ${esc(m.note)} <button data-a="quitar" data-id="${esc(m.id)}">Borrar</button></div>`;
+    }
+  }
+  const e=S.sets.filter(k=>k.date===sel);
+  if(e.length)t+='<strong>Ejercicios</strong>'+e.map(k=>`<div>• ${esc(k.ex)}: ${serie(k)}</div>`).join('');
+  $('dia').innerHTML=t;
+}
+
+const serie=k=>`${esc(k.kg)} ${esc(k.unit)}, ${esc(k.sets)}×${esc(k.reps)}`;
+const enUnidad=k=>k.unit===S.unit?k.kg:Math.round((S.unit==='kg'?k.kg*0.45359237:k.kg/0.45359237)*10)/10;
+const nombres=()=>[...new Set(S.sets.map(k=>k.ex))].sort((a,b)=>a.localeCompare(b,'es'));
+
+function ultima(){
+  const n=$('eN').value.trim().toLowerCase(), r=S.sets.filter(k=>k.ex.toLowerCase()===n);
+  if(!r.length){$('ultima').textContent='';return}
+  const f=r.map(k=>k.date).sort().pop();
+  $('ultima').innerHTML=`<b>Última vez (${fmt(f)}):</b> `+r.filter(k=>k.date===f).map(serie).join(' · ');
+}
+function ejercicios(){
+  const ns=nombres(), v=$('eV').value;
+  $('eU').value=S.unit;
+  $('lista').innerHTML=ns.map(n=>`<option value="${esc(n)}">`).join('');
+  $('eV').innerHTML=ns.map(n=>`<option>${esc(n)}</option>`).join('');
+  if(ns.includes(v))$('eV').value=v;
+  ultima();
+  if(!ns.length){$('prog').innerHTML='<p>Aquí verás tu progreso cuando guardes el primer ejercicio.</p>';return}
+  const g={};
+  S.sets.filter(k=>k.ex===$('eV').value).forEach(k=>(g[k.date]??=[]).push(k));
+  const fs=Object.keys(g).sort(), max=fs.map(f=>Math.max(...g[f].map(enUnidad)));
+  let t=`<p>Primer peso máximo: <b>${max[0]} ${S.unit}</b> · Último: <b>${max[max.length-1]} ${S.unit}</b> · Récord: <b>${Math.max(...max)} ${S.unit}</b></p>`;
+  if(fs.length>1){
+    const lo=Math.min(...max), hi=Math.max(...max), a=dif(fs[0],fs[fs.length-1]);
+    const pt=max.map((k,j)=>[50+dif(fs[0],fs[j])/a*530, hi===lo?70:120-(k-lo)/(hi-lo)*100]);
+    t+=`<svg viewBox="0 0 600 140" width="100%" role="img" aria-label="Peso máximo por fecha">
+      <text x="0" y="${hi===lo?74:24}" font-size="13">${hi}</text>${hi===lo?'':`<text x="0" y="124" font-size="13">${lo}</text>`}
+      <polyline fill="none" stroke="#6a3fa0" stroke-width="3" points="${pt.map(p=>p.join()).join(' ')}"/>
+      ${pt.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#6a3fa0"/>`).join('')}</svg>`;
+  }
+  t+=`<div class="scroll"><table><tr><th>Fecha</th><th>Series</th><th>Máximo</th></tr>`+
+    fs.map((f,j)=>`<tr><td>${fmt(f)}</td><td>${g[f].map(k=>`${serie(k)} <button data-a="quitarS" data-id="${esc(k.id)}" aria-label="Borrar serie">×</button>`).join('<br>')}</td><td>${max[j]} ${S.unit}</td></tr>`).reverse().join('')+'</table></div>';
+  $('prog').innerHTML=t;
+}
+
+function historial(){
+  const v=$('hV').value;
+  $('hV').innerHTML='<option value="">Todo</option>'+S.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
+  if(item(v))$('hV').value=v;
+  const f=$('hV').value, r=S.marks.filter(m=>!f||m.item===f).sort((a,b)=>b.date.localeCompare(a.date));
+  $('tabla').innerHTML=r.length?'<table><tr><th>Fecha</th><th>Registro</th><th>Detalle</th><th></th></tr>'+r.map(m=>{
+    const i=item(m.item);
+    return `<tr><td>${fmt(m.date)}</td><td>${esc(i?.name)}</td><td>${i?.type==='pay'?esc(m.amount)+' '+esc(m.note):'×'+esc(m.qty)}</td><td><button data-a="quitar" data-id="${esc(m.id)}">Borrar</button></td></tr>`;
+  }).join('')+'</table>':'<p>Todavía no hay registros.</p>';
+}
+
+function pintar(){
+  for(const s of ['reg','ejer','hist'])$(s).hidden=s!==tab;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
+  $('cards').innerHTML=S.items.map(tarjeta).join('');
+  calendario();panelDia();ejercicios();historial();
+}
+
+function abrir(tipo,i){
+  modo={tipo,i};
+  const p=i&&i.type==='count'?paquete(i,hoy()):null;
+  $('dT').textContent=tipo==='nuevo'?'Nuevo registro':tipo==='editar'?'Editar '+i.name:'Renovar '+i.name;
+  $('gen').hidden=tipo==='renovar'; $('dias').hidden=tipo==='renovar';
+  $('dN').value=i?i.name:''; $('dN').required=tipo!=='renovar';
+  $('dY').value=i?i.type:'count'; $('dY').disabled=!!i;
+  $('dC').value=i?i.color:'#8a2d6b';
+  $('dTot').value=p?.total??'';
+  $('dS').value=tipo==='editar'&&p?p.start:tipo==='renovar'&&marca(i.id,hoy())?mas(hoy(),1):hoy();
+  $('dE').value=tipo==='editar'?p?.end??'':'';
+  $('dU').value=tipo==='editar'?p?.used||0:0;
+  document.querySelectorAll('#dias input').forEach(c=>c.checked=!!i&&i.days.includes(+c.value));
+  verTipo(); $('dlg').showModal();
+}
+function verTipo(){$('con').hidden=$('dY').value==='pay';$('dS').required=!$('con').hidden}
+
+$('dias').insertAdjacentHTML('beforeend',DIAS.map(d=>`<label><input type="checkbox" value="${d[0]}"> ${d[1]}</label>`).join(''));
+$('dY').onchange=verTipo;
+$('fd').onsubmit=e=>{
+  e.preventDefault();
+  const {tipo,i}=modo, cuenta=$('dY').value==='count';
+  const p={start:$('dS').value,total:num($('dTot').value),end:$('dE').value||null,used:num($('dU').value)||0};
+  if(cuenta&&p.end&&p.end<p.start)return alert('El vencimiento no puede ser anterior al inicio.');
+  const actual=tipo==='editar'&&cuenta?paquete(i,hoy()):null;
+  if(cuenta&&i&&i.packs.some(k=>k!==actual&&k.start===p.start))return alert('Ya hay un paquete que empieza ese día. Elige otra fecha o usa Editar.');
+  if(tipo!=='renovar'&&!$('dN').value.trim())return alert('Escribe un nombre.');
+  const datos={name:$('dN').value.trim(),color:$('dC').value,days:cuenta?[...document.querySelectorAll('#dias input:checked')].map(c=>+c.value):[]};
+  if(tipo==='nuevo')S.items.push({id:uid(),type:$('dY').value,...datos,packs:cuenta?[p]:[]});
+  else{
+    if(tipo==='editar')Object.assign(i,datos);
+    if(actual)Object.assign(actual,p); else if(tipo==='renovar')i.packs.push(p);
+    i.packs.sort((a,b)=>a.start.localeCompare(b.start));
+  }
+  $('dlg').close(); guardar();
+};
+
+$('eF').value=hoy();
+$('eN').oninput=ultima;
+$('eV').onchange=ejercicios;
+$('hV').onchange=historial;
+$('eU').onchange=()=>{S.unit=$('eU').value;guardar()};
+$('fe').onsubmit=e=>{
+  e.preventDefault();
+  let n=$('eN').value.trim(); if(!n)return;
+  n=nombres().find(k=>k.toLowerCase()===n.toLowerCase())||n;
+  S.sets.push({id:uid(),date:$('eF').value,ex:n,kg:+$('eK').value,unit:S.unit,sets:+$('eS').value,reps:+$('eR').value});
+  guardar(); $('eV').value=n; ejercicios();
+};
+
+const A={
+  tab:b=>{tab=b.dataset.v;pintar()},
+  nuevo:()=>abrir('nuevo'),
+  editar:b=>abrir('editar',item(b.dataset.id)),
+  renovar:b=>abrir('renovar',item(b.dataset.id)),
+  cerrar:()=>$('dlg').close(),
+  borrar:b=>{
+    const i=item(b.dataset.id);
+    if(!confirm(`¿Borrar "${i.name}" y todo su historial?`))return;
+    S.items=S.items.filter(k=>k!==i); S.marks=S.marks.filter(m=>m.item!==i.id); guardar();
+  },
+  hoy:b=>{const m=marca(b.dataset.id,hoy());cambiar(b.dataset.id,hoy(),m?-m.qty:1)},
+  mas:b=>cambiar(b.dataset.id,sel,1),
+  menos:b=>cambiar(b.dataset.id,sel,-1),
+  dia:b=>{sel=b.dataset.v;pintar()},
+  mes:b=>{mes.setMonth(mes.getMonth()+Number(b.dataset.v));calendario()},
+  irhoy:()=>{sel=hoy();mes=new Date();mes.setDate(1);pintar()},
+  pagarhoy:()=>{A.irhoy();$('dia').scrollIntoView({behavior:'smooth'})},
+  pagar:b=>{
+    const [m,c]=b.parentElement.querySelectorAll('input');
+    if(m.value===''||Number(m.value)<=0)return alert('Escribe el monto.');
+    S.marks.push({id:uid(),item:b.dataset.id,date:sel,amount:Number(m.value),note:c.value.trim()}); guardar();
+  },
+  quitar:b=>{if(confirm('¿Borrar este registro?')){S.marks=S.marks.filter(m=>m.id!==b.dataset.id);guardar()}},
+  quitarS:b=>{if(confirm('¿Borrar esta serie?')){S.sets=S.sets.filter(k=>k.id!==b.dataset.id);guardar()}},
+  exportar:()=>{
+    const a=document.createElement('a'), u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+    a.href=u; a.download='registros-'+hoy()+'.json'; document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),5000);
+  }
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
+$('imp').onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  try{
+    const x=JSON.parse(await f.text());
+    if(!valido(x))throw 0;
+    if(confirm('Esto reemplaza todos los datos de este dispositivo. ¿Continuar?')){S=x;guardar();alert('Respaldo cargado.')}
+  }catch(err){alert('Ese archivo no es un respaldo válido.')}
+  e.target.value='';
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('dlg').open&&tab!=='reg')return;if(!document.hidden&&!$('dlg').open){$('cards').innerHTML=S.items.map(tarjeta).join('');calendario()}});
+guardar();
+</script>
+<style>
+body.fuera nav,body.fuera section{display:none!important}
+#nube{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:14px}
+</style>
+<div id="nube"><span id="nEstado">Conectando…</span>
+  <button id="nEntrar" class="p" hidden>Entrar con Google</button>
+  <button id="nSalir" hidden>Salir</button></div>
+<script type="module">
+const firebaseConfig={
+  apiKey:"AIzaSyAu0mjUZ3ei6mrVksGRssnc1xxon4JvhQk",
+  authDomain:"mis-registros-c5e55.firebaseapp.com",
+  projectId:"mis-registros-c5e55",
+  storageBucket:"mis-registros-c5e55.firebasestorage.app",
+  messagingSenderId:"327061716820",
+  appId:"1:327061716820:web:7cf0ada57f4412685e52c1"
+};
+const V='https://www.gstatic.com/firebasejs/13.5.1/', UID='mis-registros-uid';
+const di=t=>$('nEstado').textContent=t;
+document.body.prepend($('nube'));
+
+if(location.protocol==='file:')di('Modo local: para sincronizar, abre la página desde tu enlace de internet.');
+else{
+  document.body.classList.add('fuera');
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  iniciar().catch(e=>di('No se pudo conectar con Firebase: '+(e.code||e.message)));
+}
+
+async function iniciar(){
+  const [{initializeApp},au,fs]=await Promise.all(
+    ['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(f=>import(V+f)));
+  const app=initializeApp(firebaseConfig), auth=au.getAuth(app);
+  const db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})});
+  let uid=null, base=new Map(), listo=false, parar=null, ultimo=null;
+  const local=window.guardar;
+  const falla=e=>di(e.code==='permission-denied'
+    ?'Sin permiso: revisa el correo en las reglas de Firestore.':'Error al sincronizar: '+(e.code||e.message));
+
+  // Cada registro se guarda en su propio documento
+  function separar(){
+    const m=new Map([['config',JSON.stringify({unit:S.unit})]]);
+    S.items.forEach((i,n)=>m.set('i_'+i.id,JSON.stringify({...i,o:n})));
+    S.marks.forEach(x=>m.set(x.qty!=null?`m_${x.item}_${x.date}`:'m_'+x.id,JSON.stringify(x)));
+    S.sets.forEach(x=>m.set('s_'+x.id,JSON.stringify(x)));
+    return m;
+  }
+  function juntar(m){
+    const r={unit:'kg',items:[],marks:[],sets:[]};
+    for(const [k,j] of m){
+      const v=JSON.parse(j);
+      if(k==='config')r.unit=v.unit||'kg';
+      else r[{i:'items',m:'marks',s:'sets'}[k[0]]].push(v);
+    }
+    r.items.sort((a,b)=>a.o-b.o);
+    return r;
+  }
+  function subir(){
+    if(!listo)return;
+    const m=separar(), ref=k=>fs.doc(db,'usuarios',uid,'datos',k);
+    for(const [k,j] of m)if(base.get(k)!==j)fs.setDoc(ref(k),{j}).catch(falla);
+    for(const k of base.keys())if(!m.has(k))fs.deleteDoc(ref(k)).catch(falla);
+    base=m;
+  }
+  window.guardar=()=>{local();subir()};
+
+  function recibir(snap){
+    ultimo=snap;
+    const {fromCache,hasPendingWrites}=snap.metadata;
+    di(fromCache?'Sin conexión: se subirá al volver internet':hasPendingWrites?'Guardando…':'✓ Sincronizado');
+    if($('dlg').open)return;
+    const m=new Map(snap.docs.map(d=>[d.id,d.data().j]));
+    if(!listo){
+      const nuevo=localStorage.getItem(UID)!==uid;
+      if(fromCache&&(nuevo||!m.size))return;
+      const previos=nuevo&&m.size&&(S.marks.length||S.sets.length)?separar():null;
+      base=m;
+      if(m.size)S=juntar(m);
+      if(previos&&confirm('Este dispositivo tiene registros propios. ¿Agregarlos a los de la nube?'))
+        S=juntar(new Map([...previos,...m]));
+      listo=true;
+      localStorage.setItem(UID,uid);
+      document.body.classList.remove('fuera');
+      window.guardar();
+      return;
+    }
+    if(m.size===base.size&&[...m].every(([k,j])=>base.get(k)===j))return;
+    base=m; S=juntar(m); local();
+  }
+  $('dlg').addEventListener('close',()=>{if(ultimo)recibir(ultimo)});
+
+  au.onAuthStateChanged(auth,u=>{
+    if(parar)parar();
+    parar=null; ultimo=null; listo=false; base=new Map(); uid=u?u.uid:null;
+    $('nEntrar').hidden=!!u; $('nSalir').hidden=!u;
+    document.body.classList.add('fuera');
+    if(!u)return di('Entra para ver tus registros.');
+    const antes=localStorage.getItem(UID);
+    if(antes&&antes!==uid)S=inicial();
+    di('Cargando…');
+    parar=fs.onSnapshot(fs.collection(db,'usuarios',uid,'datos'),{includeMetadataChanges:true},recibir,falla);
+  });
+  $('nEntrar').onclick=()=>au.signInWithPopup(auth,new au.GoogleAuthProvider()).catch(e=>di(
+    e.code==='auth/unauthorized-domain'?'Falta autorizar este dominio en Firebase (paso 4).':'No se pudo entrar: '+e.code));
+  $('nSalir').onclick=async()=>{
+    if(!confirm('¿Salir de tu cuenta en este dispositivo?'))return;
+    if(parar)parar();
+    parar=null; listo=false;
+    localStorage.removeItem(KEY); localStorage.removeItem(UID);
+    S=inicial(); pintar();
+    await au.signOut(auth);
+  };
+}
+</script>
+</body>
+</html>
